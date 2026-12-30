@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Vehicle Inspection — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h2 class="h4 fw-bold mb-1">Vehicle Inspection</h2>
+  <p class="text-muted small mb-0">
+    Quick mobile entry auto-records timestamp, check post, inspecting officer, and a unique reference number.
+  </p>
+</div>
+
+<!-- Quick Mobile Inspection Form -->
+<div class="card border shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold mb-3"><i class="bi bi-plus-circle me-1"></i> New Vehicle Inspection</h3>
+    <form method="post" action="{{ url_for('inspections.create_inspection') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-2">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Reg. Number *</label>
+          <input name="vehicle_reg_no" id="reg_no" list="reg_suggestions" required placeholder="KA14AB1234" class="form-control form-control-sm text-uppercase" />
+          <datalist id="reg_suggestions">
+            {% for r in past_regs %}
+              <option value="{{ r.vehicle_reg_no }}" data-type="{{ r.vehicle_type }}" data-make="{{ r.vehicle_make_model or '' }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Vehicle Type</label>
+          <select name="vehicle_type" id="vehicle_type" class="form-select form-select-sm">
+            {% for vt in vehicle_types %}
+              <option value="{{ vt }}">{{ vt.replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Make / Model</label>
+          <select name="vehicle_make_model" id="make_model" class="form-select form-select-sm">
+            <option value="">-- select --</option>
+          </select>
+          <input name="vehicle_make_model_other" id="make_other" placeholder="Other make/model" class="form-control form-control-sm mt-1 d-none" />
+        </div>
+        <div class="col-6 col-md-4">
+          <label class="form-label small mb-1">Check Post *</label>
+          <select name="post_id" class="form-select form-select-sm" required>
+            {% for p in posts %}
+              <option value="{{ p.id }}" {% if current_user.assigned_post_id == p.id %}selected{% endif %}>
+                {{ p.code }} — {{ p.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-4">
+          <label class="form-label small mb-1">Route (Trip)</label>
+          <select name="route_id" class="form-select form-select-sm">
+            <option value="">-- none --</option>
+            {% for r in routes %}
+              <option value="{{ r.id }}">{{ r.code }} — {{ r.name }} ({{ r.expected_minutes }}m +{{ r.grace_minutes }}m grace)</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Origin</label>
+          <select name="origin" id="origin" class="form-select form-select-sm">
+            <option value="">-- select --</option>
+            {% for place in shivamogga_places %}
+              <option value="{{ place }}">{{ place }}</option>
+            {% endfor %}
+            <option value="OTHER">Other</option>
+          </select>
+          <input name="origin_other" id="origin_other" placeholder="Other origin" class="form-control form-control-sm mt-1 d-none" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Destination</label>
+          <select name="destination" id="destination" class="form-select form-select-sm">
+            <option value="">-- select --</option>
+            {% for place in shivamogga_places %}
+              <option value="{{ place }}">{{ place }}</option>
+            {% endfor %}
+            <option value="OTHER">Other</option>
+          </select>
+          <input name="destination_other" id="destination_other" placeholder="Other destination" class="form-control form-control-sm mt-1 d-none" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Travel Purpose</label>
+          <select name="travel_purpose" id="travel_purpose" class="form-select form-select-sm">
+            {% for tp in travel_purposes %}
+              <option value="{{ tp }}">{{ tp }}</option>
+            {% endfor %}
+            <option value="OTHER">Other</option>
+          </select>
+          <input name="travel_purpose_other" id="travel_purpose_other" placeholder="Other purpose" class="form-control form-control-sm mt-1 d-none" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Initial Status</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="FLAGGED">FLAGGED</option>
+            <option value="DETAINED">DETAINED</option>
+            <option value="DRAFT">DRAFT</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Driver Name (if required)</label>
+          <input name="driver_name" placeholder="Optional quick entry" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Driver Phone (encrypted)</label>
+          <input name="driver_phone" placeholder="Optional" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Driver ID / DL No (encrypted)</label>
+          <input name="driver_id_number" placeholder="Optional" class="form-control form-control-sm" />
+        </div>
+        <div class="col-12">
+          <div class="p-2 rounded bg-light border mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small fw-semibold"><i class="bi bi-geo-alt me-1"></i> GPS Tag (Optional)</span>
+              <button type="button" id="get-gps-btn" class="btn btn-outline-primary btn-sm py-0 px-2">Get GPS</button>
+            </div>
+            <div class="row g-2">
+              <div class="col-4"><input name="latitude" id="gps-lat" placeholder="Latitude" class="form-control form-control-sm" /></div>
+              <div class="col-4"><input name="longitude" id="gps-lng" placeholder="Longitude" class="form-control form-control-sm" /></div>
+              <div class="col-4"><input name="gps_accuracy_m" id="gps-acc" placeholder="Acc (m)" class="form-control form-control-sm" /></div>
+            </div>
+            <div id="gps-status" class="small text-muted mt-1">If skipped, check post coordinates are used (marked as fallback).</div>
+          </div>
+        </div>
+          <button type="submit" class="btn btn-dark btn-sm w-100 fw-semibold">
+            <i class="bi bi-check2-circle me-1"></i> Record Inspection
+          </button>
+        </div>
+        <div class="col-12">
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fillDemo()">Fill demo data (demo only)</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Search & Vehicle History -->
+<form method="get" class="row g-2 align-items-center mb-3">
+  <div class="col-md-5">
+    <input name="q" value="{{ q }}" placeholder="Search by vehicle reg no, reference no, or destination..." class="form-control form-control-sm" />
+  </div>
+  <div class="col-6 col-md-3">
+    <select name="status" class="form-select form-select-sm">
+      <option value="">All Statuses</option>
+      {% for st in ['COMPLETED', 'FLAGGED', 'DETAINED', 'DRAFT'] %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-4 d-flex gap-2">
+    <button class="btn btn-outline-dark btn-sm">Search</button>
+    {% if q or status_filter %}
+      <a href="{{ url_for('inspections.list_inspections') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    {% endif %}
+  </div>
+</form>
+
+{% if vehicle_history %}
+  <div class="alert alert-info py-2 small">
+    <strong>Vehicle History:</strong> Found {{ vehicle_history|length }} inspection record(s) for <strong>{{ q|upper }}</strong>.
+  </div>
+{% endif %}
+
+<!-- Inspections Table -->
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Ref No</th>
+          <th class="px-3 py-2">Vehicle</th>
+          <th class="px-3 py-2">Check Post</th>
+          <th class="px-3 py-2">Destination</th>
+          <th class="px-3 py-2">Status</th>
+          <th class="px-3 py-2">Date/Time</th>
+          <th class="px-3 py-2">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in inspections %}
+          <tr>
+            <td class="px-3 py-2 font-monospace fw-semibold">{{ i.reference_no }}</td>
+            <td class="px-3 py-2">
+              <div class="fw-semibold">{{ i.vehicle_reg_no }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ i.vehicle_type }} {{ i.vehicle_make_model or '' }}</div>
+            </td>
+            <td class="px-3 py-2">{{ i.post.code }}</td>
+            <td class="px-3 py-2 text-muted">{{ i.destination or '—' }}</td>
+            <td class="px-3 py-2">
+              <span class="badge {% if i.status == 'COMPLETED' %}bg-success{% elif i.status == 'FLAGGED' %}bg-warning text-dark{% elif i.status == 'DETAINED' %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ i.status }}
+              </span>
+            </td>
+            <td class="px-3 py-2 text-muted text-nowrap">{{ i.inspected_at | ist }}</td>
+            <td class="px-3 py-2">
+              <a href="{{ url_for('inspections.detail', inspection_id=i.id) }}" class="btn btn-outline-dark btn-sm py-0 px-2">Open</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="px-3 py-3 text-center text-muted">No inspections found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+const makesByType = {{ makes_by_type | tojson }};
+function populateMakes() {
+  const vt = document.getElementById('vehicle_type').value;
+  const sel = document.getElementById('make_model');
+  sel.innerHTML = '<option value="">-- select --</option>';
+  (makesByType[vt] || ['Other']).forEach(m => {
+    const o = document.createElement('option'); o.value = m; o.textContent = m; sel.appendChild(o);
+  });
+  const other = document.createElement('option'); other.value = 'OTHER'; other.textContent = 'Other'; sel.appendChild(other);
+}
+document.getElementById('vehicle_type').addEventListener('change', populateMakes);
+populateMakes();
+function toggleOther(selId, inputId) {
+  const sel = document.getElementById(selId);
+  const inp = document.getElementById(inputId);
+  if (!sel || !inp) return;
+  sel.addEventListener('change', () => {
+    if (sel.value === 'OTHER') { inp.classList.remove('d-none'); inp.required = true; }
+    else { inp.classList.add('d-none'); inp.required = false; inp.value = ''; }
+  });
+}
+toggleOther('origin', 'origin_other');
+toggleOther('destination', 'destination_other');
+toggleOther('travel_purpose', 'travel_purpose_other');
+toggleOther('make_model', 'make_other');
+const regInput = document.getElementById('reg_no');
+if (regInput) {
+  regInput.addEventListener('input', () => { regInput.value = regInput.value.toUpperCase(); });
+}
+regInput.addEventListener('change', () => {
+  const opt = Array.from(document.querySelectorAll('#reg_suggestions option')).find(o => o.value === regInput.value);
+  if (opt) {
+    const vt = opt.dataset.type; const mk = opt.dataset.make;
+    if (vt) document.getElementById('vehicle_type').value = vt;
+    populateMakes();
+    if (mk) { const mm = document.getElementById('make_model'); if ([...mm.options].some(o=>o.value===mk)) mm.value = mk; else { mm.value='OTHER'; document.getElementById('make_other').value = mk; document.getElementById('make_other').classList.remove('d-none'); } }
+  }
+});
+function fillDemo() { document.getElementById('reg_no').value='KA14MD2026'; document.getElementById('vehicle_type').value='SUV'; populateMakes(); document.getElementById('make_model').value='Mahindra'; document.getElementById('origin').value='Shivamogga'; document.getElementById('destination').value='Bhadravati'; document.getElementById('travel_purpose').value='Business'; }
+</script><script>const makesByType = {{ makes_by_type | tojson }};function populateMakes(){const vt=document.getElementById("vehicle_type").value;const sel=document.getElementById("make_model");sel.innerHTML="<option value=\"\">-- select --</option>";(makesByType[vt]||["Other"]).forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;sel.appendChild(o);});const other=document.createElement("option");other.value="OTHER";other.textContent="Other";sel.appendChild(other);}document.getElementById("vehicle_type").addEventListener("change",populateMakes);populateMakes();function toggleOther(selId,inputId){const sel=document.getElementById(selId);const inp=document.getElementById(inputId);if(!sel||!inp)return;sel.addEventListener("change",()=>{if(sel.value==="OTHER"){inp.classList.remove("d-none");inp.required=true;}else{inp.classList.add("d-none");inp.required=false;inp.value="";}});}toggleOther("origin","origin_other");toggleOther("destination","destination_other");toggleOther("travel_purpose","travel_purpose_other");toggleOther("make_model","make_other");const regInput=document.getElementById("reg_no");regInput.addEventListener("input",()=>{regInput.value=regInput.value.toUpperCase();});regInput.addEventListener("change",()=>{const opt=Array.from(document.querySelectorAll("#reg_suggestions option")).find(o=>o.value===regInput.value);if(opt){const vt=opt.dataset.type;const mk=opt.dataset.make;if(vt)document.getElementById("vehicle_type").value=vt;populateMakes();if(mk){const mm=document.getElementById("make_model");if([...mm.options].some(o=>o.value===mk))mm.value=mk;else{mm.value="OTHER";document.getElementById("make_other").value=mk;document.getElementById("make_other").classList.remove("d-none");}}}});function fillDemo(){document.getElementById("reg_no").value="KA14MD2026";document.getElementById("vehicle_type").value="SUV";populateMakes();document.getElementById("make_model").value="Mahindra";document.getElementById("origin").value="Shivamogga";document.getElementById("destination").value="Bhadravati";document.getElementById("travel_purpose").value="Business";}</script>
+{% endblock %}

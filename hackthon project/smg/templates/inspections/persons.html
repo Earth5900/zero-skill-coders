@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Driver &amp; Passengers — {{ insp.reference_no }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Driver &amp; Passenger Details</h2>
+    <p class="text-muted small mb-0">
+      Inspection <span class="font-monospace fw-semibold">{{ insp.reference_no }}</span> ({{ insp.vehicle_reg_no }}). Collect personal data only as legally permitted; phone &amp; ID numbers are encrypted at rest with AES-256-GCM.
+    </p>
+  </div>
+  <a href="{{ url_for('inspections.detail', inspection_id=insp.id) }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+
+<div class="card border shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold mb-3">Add Person Record</h3>
+    <form method="post" action="{{ url_for('inspections.persons', inspection_id=insp.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-2">
+        <div class="col-6 col-md-2">
+          <select name="person_role" class="form-select form-select-sm">
+            <option value="DRIVER">DRIVER</option>
+            <option value="PASSENGER">PASSENGER</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <input name="full_name" required placeholder="Full Name" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-2">
+          <input name="phone" placeholder="Phone (encrypted)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-2">
+          <select name="id_type" class="form-select form-select-sm">
+            <option value="DL">DL</option>
+            <option value="VOTER_ID">VOTER ID</option>
+            <option value="AADHAAR_LAST4">AADHAAR (LAST 4)</option>
+            <option value="NONE">NONE</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <input name="id_number" placeholder="ID Number (encrypted)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-9">
+          <input name="legal_basis_note" placeholder="Legal basis / reason for collecting personal data" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-dark btn-sm w-100 fw-semibold">Save Record</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Role</th>
+          <th class="px-3 py-2">Name</th>
+          <th class="px-3 py-2">ID Type</th>
+          <th class="px-3 py-2">Masked ID</th>
+          <th class="px-3 py-2">Legal Basis</th>
+          <th class="px-3 py-2">Recorded</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in insp.persons %}
+          <tr>
+            <td class="px-3 py-2"><span class="badge bg-secondary">{{ p.person_role }}</span></td>
+            <td class="px-3 py-2 fw-medium">{{ p.full_name }}</td>
+            <td class="px-3 py-2">{{ p.id_type or 'NONE' }}</td>
+            <td class="px-3 py-2 font-monospace">{{ p.id_masked or '—' }}</td>
+            <td class="px-3 py-2 text-muted">{{ p.legal_basis_note or '—' }}</td>
+            <td class="px-3 py-2 text-muted">{{ p.created_at | ist }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="px-3 py-3 text-center text-muted">No person records added yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

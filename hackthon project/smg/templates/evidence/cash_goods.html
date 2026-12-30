@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Cash &amp; Goods — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Cash &amp; Goods Declarations</h2>
+    <p class="text-muted small mb-0">
+      Record cash, liquor, gifts/freebies, campaign material, and suspected restricted items. Detention/seizure recorded only where legally applicable.
+    </p>
+  </div>
+  <div class="d-flex gap-2 small">
+    <span class="badge bg-light text-dark border p-2">Total Declared: &#8377;{{ '%.0f'|format(total_cash) }}</span>
+    <span class="badge bg-danger p-2">Detained/Seized: {{ seized_count }}</span>
+  </div>
+</div>
+
+<!-- Add Cash / Goods Form -->
+<div class="card border shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold mb-3"><i class="bi bi-plus-circle me-1"></i> Record Cash or Goods Entry</h3>
+    <form method="post" action="{{ url_for('evidence.cash_goods') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Linked Inspection *</label>
+          <select name="inspection_id" class="form-select form-select-sm" required>
+            {% for i in inspections %}
+              <option value="{{ i.id }}" {% if selected_insp_id == i.id %}selected{% endif %}>
+                {{ i.reference_no }} — {{ i.vehicle_reg_no }} ({{ i.post.code }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Category</label>
+          <select name="category" class="form-select form-select-sm">
+            {% for c in categories %}
+              <option value="{{ c }}">{{ c.replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Cash Amount (&#8377;)</label>
+          <input name="cash_amount" type="number" step="0.01" min="0" value="0" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Quantity</label>
+          <input name="quantity" type="number" step="0.01" min="0" placeholder="Optional" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Unit</label>
+          <input name="unit" placeholder="boxes / bottles" class="form-control form-control-sm" />
+        </div>
+
+        <div class="col-md-4">
+          <input name="description" required placeholder="Item description (e.g., Unaccounted cash bundles / Liquor cartons)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+          <input name="declared_purpose" placeholder="Declared purpose" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <input name="supporting_doc_ref" placeholder="Bill / Bank ref" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+          <select name="action_status" class="form-select form-select-sm">
+            {% for s in seizure_statuses %}
+              <option value="{{ s }}">{{ s.replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-5">
+          <input name="legal_section_note" placeholder="Applicable legal section note (only where legally required)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-4 d-flex align-items-center">
+          <div class="form-check small">
+            <input class="form-check-input" type="checkbox" name="is_prohibited" id="is_prohibited" />
+            <label class="form-check-label" for="is_prohibited">Suspected prohibited / restricted item</label>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-dark btn-sm w-100 fw-semibold">Save Entry</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Records Table -->
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Inspection</th>
+          <th class="px-3 py-2">Category &amp; Item</th>
+          <th class="px-3 py-2">Amount / Qty</th>
+          <th class="px-3 py-2">Status</th>
+          <th class="px-3 py-2">Officers</th>
+          <th class="px-3 py-2">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+          <tr>
+            <td class="px-3 py-2">
+              <a href="{{ url_for('inspections.detail', inspection_id=r.inspection_id) }}" class="font-monospace fw-semibold">{{ r.inspection.reference_no }}</a>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ r.inspection.vehicle_reg_no }}</div>
+            </td>
+            <td class="px-3 py-2">
+              <div class="fw-semibold">{{ r.category }} {% if r.is_prohibited %}<span class="badge bg-danger">RESTRICTED</span>{% endif %}</div>
+              <div class="text-muted">{{ r.description }}</div>
+              {% if r.declared_purpose %}<div class="text-muted" style="font-size: 0.72rem;">Purpose: {{ r.declared_purpose }}</div>{% endif %}
+            </td>
+            <td class="px-3 py-2 text-nowrap">
+              {% if r.cash_amount > 0 %}<div>&#8377;{{ '%.2f'|format(r.cash_amount) }}</div>{% endif %}
+              {% if r.quantity %}<div class="text-muted">{{ r.quantity }} {{ r.unit or '' }}</div>{% endif %}
+            </td>
+            <td class="px-3 py-2">
+              <span class="badge {% if r.action_status in ('DETAINED','SEIZED') %}bg-danger{% elif r.action_status == 'UNDER_REVIEW' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                {{ r.action_status }}
+              </span>
+            </td>
+            <td class="px-3 py-2 text-muted" style="font-size: 0.72rem;">
+              <div>Insp: {{ r.inspecting_officer.full_name }}</div>
+              <div>Sup: {{ r.supervising_officer.full_name if r.supervising_officer else 'Pending' }}</div>
+            </td>
+            <td class="px-3 py-2">
+              {% if current_user.role in ('SUPERVISOR', 'ADMIN') and not r.approved_at %}
+                <form method="post" action="{{ url_for('evidence.approve_cash_goods', record_id=r.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button class="btn btn-outline-success btn-sm py-0 px-2">Approve</button>
+                </form>
+              {% elif r.approved_at %}
+                <span class="text-success small"><i class="bi bi-check-circle-fill"></i> Approved</span>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="px-3 py-3 text-center text-muted">No cash or goods entries recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

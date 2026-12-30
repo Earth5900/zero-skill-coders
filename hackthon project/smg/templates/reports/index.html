@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Reports &amp; Analytics</h2>
+    <p class="text-muted small mb-0">Daily, date-range, and historical election cycle reporting with CSV export and print view.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 d-print-none">
+    <a href="{{ url_for('reports.export_csv', kind='posts') }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-download me-1"></i> Posts CSV</a>
+    <a href="{{ url_for('reports.export_csv', kind='vehicles') }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-download me-1"></i> Vehicles CSV</a>
+    <a href="{{ url_for('reports.export_csv', kind='violations') }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-download me-1"></i> Violations CSV</a>
+    <button onclick="window.print()" class="btn btn-dark btn-sm"><i class="bi bi-printer me-1"></i> Print</button>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="card border shadow-sm p-3 mb-4 d-print-none">
+  <div class="row g-2 align-items-end small">
+    <div class="col-md-3">
+      <label class="form-label mb-1">Election Cycle</label>
+      <select name="cycle_id" class="form-select form-select-sm">
+        <option value="">All Cycles (Incl. Historical)</option>
+        {% for c in cycles %}
+          <option value="{{ c.id }}" {% if cycle_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1">From Date</label>
+      <input type="date" name="start_date" value="{{ start_str }}" class="form-control form-control-sm" />
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1">To Date</label>
+      <input type="date" name="end_date" value="{{ end_str }}" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-dark btn-sm flex-fill">Apply Filter</button>
+      <a href="{{ url_for('reports.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4 small">
+  <div class="col-6 col-md-3"><div class="card border shadow-sm p-3"><div class="text-muted">Filtered Vehicles</div><div class="fs-4 fw-bold">{{ inspections|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border shadow-sm p-3"><div class="text-muted">Violations</div><div class="fs-4 fw-bold text-danger">{{ incidents|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border shadow-sm p-3"><div class="text-muted">Declared Cash</div><div class="fs-5 fw-bold">&#8377;{{ '%.2f'|format(total_cash) }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card border shadow-sm p-3"><div class="text-muted">Detained/Seized Items</div><div class="fs-4 fw-bold text-danger">{{ seized_count }}</div></div></div>
+</div>
+
+<!-- Breakdowns -->
+<div class="row g-3 mb-4 small">
+  <div class="col-md-4">
+    <div class="card border shadow-sm h-100"><div class="card-body">
+      <h3 class="h6 fw-semibold">By Check Post</h3>
+      {% for k, v in by_post %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ k }}</span><strong>{{ v }}</strong></div>{% else %}<div class="text-muted">No data</div>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border shadow-sm h-100"><div class="card-body">
+      <h3 class="h6 fw-semibold">By Police Station</h3>
+      {% for k, v in by_station %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ k }}</span><strong>{{ v }}</strong></div>{% else %}<div class="text-muted">No data</div>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border shadow-sm h-100"><div class="card-body">
+      <h3 class="h6 fw-semibold">By Vehicle Category</h3>
+      {% for k, v in by_vehicle_type %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ k }}</span><strong>{{ v }}</strong></div>{% else %}<div class="text-muted">No data</div>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card border shadow-sm h-100"><div class="card-body">
+      <h3 class="h6 fw-semibold">Violations by Category</h3>
+      {% for k, v in by_violation_cat %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ k }}</span><strong>{{ v }}</strong></div>{% else %}<div class="text-muted">No violations</div>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card border shadow-sm h-100"><div class="card-body">
+      <h3 class="h6 fw-semibold">Document Issues</h3>
+      {% for k, v in doc_issues %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ k }}</span><strong>{{ v }}</strong></div>{% else %}<div class="text-muted">No issues</div>{% endfor %}
+    </div></div>
+  </div>
+</div>
+
+<!-- Detailed Vehicle Log -->
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 small">
+      <thead class="table-light text-uppercase text-muted">
+        <tr><th class="px-3 py-2">Ref No</th><th class="px-3 py-2">Vehicle</th><th class="px-3 py-2">Post</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Date</th></tr>
+      </thead>
+      <tbody>
+        {% for i in inspections[:30] %}
+          <tr>
+            <td class="px-3 py-2 font-monospace">{{ i.reference_no }}</td>
+            <td class="px-3 py-2">{{ i.vehicle_reg_no }} ({{ i.vehicle_type }})</td>
+            <td class="px-3 py-2">{{ i.post.code }}</td>
+            <td class="px-3 py-2">{{ i.status }}</td>
+            <td class="px-3 py-2 text-muted text-nowrap">{{ i.inspected_at | ist }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="px-3 py-3 text-center text-muted">No records in selected filter range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

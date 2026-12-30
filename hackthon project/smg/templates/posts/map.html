@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}GIS Map — Shivamogga Check Posts{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  #gis-map { height: 68vh; min-height: 420px; border-radius: 12px; z-index: 1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Shivamogga District GIS Map</h2>
+    <p class="text-muted small mb-0">
+      Check posts, district boundary, connecting highways, incidents, and geo-tagged evidence pins.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 small">
+    <span class="badge bg-success"><i class="bi bi-geo-alt-fill"></i> Active Post</span>
+    <span class="badge bg-warning text-dark"><i class="bi bi-geo-alt-fill"></i> Standby / Maint.</span>
+    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> Incident</span>
+    <span class="badge bg-primary"><i class="bi bi-camera-fill"></i> Evidence</span>
+  </div>
+</div>
+
+<div class="mb-2 d-flex gap-2">
+  <button type="button" class="btn btn-sm btn-primary" id="btn-sat">Satellite</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-hyb">Hybrid</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-str">Street</button>
+</div>
+<div class="row g-2">
+  <div class="col-md-9">
+    <div class="card border shadow-sm">
+      <div class="card-body p-2">
+        <div id="gis-map"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border shadow-sm h-100">
+      <div class="card-body p-2">
+        <h6 class="fw-semibold small mb-2">Check Posts</h6>
+        <div id="post-list" class="list-group list-group-flush small" style="max-height:68vh;overflow:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="small text-muted mt-2" id="map-click-info">
+  {% if current_user.role == 'ADMIN' %}
+    Tip: Click anywhere on the map to read latitude/longitude coordinates for new check posts.
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const map = L.map('gis-map').setView([13.9299, 75.5681], 10);
+  const bounds = [];
+  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+    maxZoom: 18,
+  });
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 18,
+  });
+  const hybrid = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    maxZoom: 18,
+  });
+  esri.addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
+  let currentBase = esri;
+  function setBase(layer, btnId) {
+    map.removeLayer(currentBase);
+    currentBase = layer;
+    layer.addTo(map);
+    ['btn-sat','btn-hyb','btn-str'].forEach(id => {
+      const b = document.getElementById(id);
+      b.classList.remove('btn-primary'); b.classList.add('btn-outline-secondary');
+    });
+    document.getElementById(btnId).classList.remove('btn-outline-secondary');
+    document.getElementById(btnId).classList.add('btn-primary');
+  }
+  document.getElementById('btn-sat').onclick = () => setBase(esri, 'btn-sat');
+  document.getElementById('btn-hyb').onclick = () => setBase(hybrid, 'btn-hyb');
+  document.getElementById('btn-str').onclick = () => setBase(osm, 'btn-str');
+  // fullscreen toggle
+  const fsBtn = L.control({ position: 'topright' });
+  fsBtn.onAdd = () => {
+    const btn = L.DomUtil.create('button', 'btn btn-sm btn-light');
+    btn.innerHTML = 'Fullscreen';
+    btn.onclick = () => {
+      const el = document.getElementById('gis-map');
+      if (!document.fullscreenElement) el.requestFullscreen(); else document.exitFullscreen();
+    };
+    return btn;
+  };
+  fsBtn.addTo(map);
+
+  const infoEl = document.getElementById('map-click-info');
+  map.on('click', (e) => {
+    if (infoEl) {
+      infoEl.textContent = `Selected coordinates: Lat ${e.latlng.lat.toFixed(5)}, Lng ${e.latlng.lng.toFixed(5)}`;
+    }
+  });
+
+  const statusColor = (status) => {
+    if (status === 'ACTIVE') return '#198754';
+    if (status === 'STANDBY' || status === 'MAINTENANCE') return '#f59e0b';
+    return '#6c757d';
+  };
+
+  try {
+    const res = await fetch('/api/map-data', { credentials: 'same-origin' });
+    const data = await res.json();
+
+    const boundaryLayer = L.layerGroup().addTo(map);
+    const roadsLayer = L.layerGroup().addTo(map);
+    const postsLayer = L.layerGroup().addTo(map);
+    const stationsLayer = L.layerGroup().addTo(map);
+    const incidentsLayer = L.layerGroup().addTo(map);
+    const evidenceLayer = L.layerGroup().addTo(map);
+    const gpsInspectionsLayer = L.layerGroup().addTo(map);
+
+    (data.layers || []).forEach((layer) => {
+      if (layer.layer_type === 'DISTRICT_BOUNDARY') {
+        L.geoJSON(layer.geojson, {
+          style: { color: '#0f172a', weight: 2.5, dashArray: '6,5', fillColor: '#3b82f6', fillOpacity: 0.06 },
+        }).bindPopup(`<strong>${layer.name}</strong>`).addTo(boundaryLayer);
+      } else {
+        L.geoJSON(layer.geojson, {
+          style: { color: layer.layer_type === 'MAJOR_ROAD' ? '#ea580c' : '#6366f1', weight: 3, opacity: 0.85 },
+        }).bindPopup(`<strong>${layer.name}</strong><br><small>${layer.layer_type}</small>`).addTo(roadsLayer);
+      }
+    });
+
+    (data.stations || []).forEach((s) => {
+      L.circleMarker([s.lat, s.lng], {
+        radius: 6, color: '#1e293b', fillColor: '#e2e8f0', fillOpacity: 1, weight: 2,
+      }).bindPopup(`<strong>${s.name}</strong><br>${s.code}<br>${s.contact}`).addTo(stationsLayer);
+    });
+
+    const postListEl = document.getElementById('post-list');
+    (data.posts || []).forEach((p) => {
+      bounds.push([p.lat, p.lng]);
+      const marker = L.circleMarker([p.lat, p.lng], {
+        radius: 10, color: '#ffffff', fillColor: statusColor(p.status), fillOpacity: 0.95, weight: 2.5,
+      }).bindPopup(`
+        <strong>${p.code}: ${p.name}</strong><br>
+        Status: <b>${p.status}</b><br>
+        Station: ${p.station}<br>
+        Road: ${p.road}<br>
+        Inspections: ${p.inspections} | Open Incidents: ${p.open_incidents}
+      `).addTo(postsLayer);
+      if (postListEl) {
+        const item = document.createElement('button');
+        item.className = 'list-group-item list-group-item-action py-1 px-2';
+        item.textContent = `${p.code} — ${p.name}`;
+        item.onclick = () => { map.setView([p.lat, p.lng], 14); marker.openPopup(); };
+        postListEl.appendChild(item);
+      }
+    });
+
+    (data.incidents || []).forEach((i) => {
+      L.circleMarker([i.lat + 0.0002, i.lng + 0.0002], {
+        radius: 8, color: '#ffffff', fillColor: '#dc2626', fillOpacity: 0.9, weight: 2,
+      }).bindPopup(`
+        <strong>${i.incident_no}</strong> (${i.severity})<br>
+        ${i.title}<br>
+        Vehicle: ${i.vehicle_reg_no}<br>
+        Status: <b>${i.status}</b><br>
+        <a href="/violations">Open Violations</a>
+      `).addTo(incidentsLayer);
+    });
+
+    (data.gps_inspections || []).forEach((g) => {
+      L.circleMarker([g.lat, g.lng], {
+        radius: 7, color: '#ffffff', fillColor: g.source === 'GPS_CAPTURED' ? '#7c3aed' : '#9ca3af', fillOpacity: 0.9, weight: 2,
+      }).bindPopup(`
+        <strong>${g.vehicle_reg_no}</strong> (${g.reference_no})<br>
+        Officer: ${g.officer}<br>
+        Check post: ${g.post_code}<br>
+        Source: ${g.source}<br>
+        Accuracy: ${g.accuracy ? g.accuracy.toFixed(0) + 'm' : 'N/A'}<br>
+        Time: ${g.inspected_at}
+      `).addTo(gpsInspectionsLayer);
+    });
+    (data.evidence || []).forEach((e) => {
+      L.circleMarker([e.lat - 0.0002, e.lng - 0.0002], {
+        radius: 6, color: '#ffffff', fillColor: '#2563eb', fillOpacity: 0.9, weight: 1.5,
+      }).bindPopup(`
+        <strong>${e.evidence_no}</strong><br>
+        ${e.category}: ${e.description}<br>
+        <a href="/evidence">Open Evidence Vault</a>
+      `).addTo(evidenceLayer);
+    });
+
+    L.control.layers({}, {
+      'District Boundary': boundaryLayer,
+      'Connecting Roads': roadsLayer,
+      'Check Posts': postsLayer,
+      'Police Stations': stationsLayer,
+      'Incidents': incidentsLayer,
+      'Geo-tagged Evidence': evidenceLayer,
+      'Inspection GPS': gpsInspectionsLayer,
+    }).addTo(map);
+
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 12 });
+    }
+  } catch (_err) {
+    if (infoEl) infoEl.textContent = 'Unable to load map data.';
+  }
+});
+</script>
+{% endblock %}

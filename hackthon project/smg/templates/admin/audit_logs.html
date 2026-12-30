@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs — Administration{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Security Audit Logs</h2>
+    <p class="text-muted small mb-0">Showing latest 100 security &amp; access events.</p>
+  </div>
+  <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm">Back to Users</a>
+</div>
+
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Time (IST)</th>
+          <th class="px-3 py-2">Action</th>
+          <th class="px-3 py-2">Actor</th>
+          <th class="px-3 py-2">Role</th>
+          <th class="px-3 py-2">Entity</th>
+          <th class="px-3 py-2">IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td class="px-3 py-2 text-muted text-nowrap">{{ log.created_at | ist_sec }}</td>
+            <td class="px-3 py-2 font-monospace fw-semibold">{{ log.action }}</td>
+            <td class="px-3 py-2">{{ log.actor.full_name if log.actor else 'Anonymous' }}</td>
+            <td class="px-3 py-2">{{ log.actor_role or 'N/A' }}</td>
+            <td class="px-3 py-2 text-muted">{{ log.entity_type }}</td>
+            <td class="px-3 py-2 font-monospace text-muted">{{ log.ip_address }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="px-3 py-3 text-center text-muted">No logs recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

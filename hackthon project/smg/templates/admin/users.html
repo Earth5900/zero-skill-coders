@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Administration — Users &amp; Audit Logs{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h2 class="h4 fw-bold mb-1">Administration — Users &amp; Audit Logs</h2>
+  <p class="text-muted small mb-0">Restricted to ADMIN role. Every login and user creation is logged in SQLite.</p>
+</div>
+
+<!-- Create User Form -->
+<div class="card border shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold mb-3">Create New User</h3>
+    <form method="post" action="{{ url_for('admin.users') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-2">
+        <div class="col-md-2">
+          <input name="badge_number" required placeholder="Badge (SMG-OFC-203)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <input name="full_name" required placeholder="Full Name" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <input name="email" type="email" required placeholder="Email" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <input name="password" type="password" minlength="8" required placeholder="Password (8+ chars)" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <select name="role" class="form-select form-select-sm">
+            <option value="OFFICER">OFFICER</option>
+            <option value="SUPERVISOR">SUPERVISOR</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select name="station_id" class="form-select form-select-sm">
+            <option value="">No Station</option>
+            {% for st in stations %}
+              <option value="{{ st.id }}">{{ st.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-dark btn-sm mt-3 fw-semibold">Create User</button>
+    </form>
+  </div>
+</div>
+
+<!-- Users Table -->
+<div class="card border shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Badge</th>
+          <th class="px-3 py-2">Name</th>
+          <th class="px-3 py-2">Email</th>
+          <th class="px-3 py-2">Role</th>
+          <th class="px-3 py-2">Assigned Post</th>
+          <th class="px-3 py-2">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td class="px-3 py-2 font-monospace">{{ u.badge_number }}</td>
+            <td class="px-3 py-2 fw-medium">{{ u.full_name }}</td>
+            <td class="px-3 py-2 text-muted">{{ u.email }}</td>
+            <td class="px-3 py-2"><span class="badge bg-secondary">{{ u.role }}</span></td>
+            <td class="px-3 py-2 text-muted">{{ u.assigned_post.name if u.assigned_post else 'District-wide' }}</td>
+            <td class="px-3 py-2">
+              <form method="post" action="{{ url_for('admin.toggle_user', user_id=u.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button class="btn btn-sm py-0 px-2 {% if u.is_active_account %}btn-outline-success{% else %}btn-outline-danger{% endif %}">
+                  {{ 'Active' if u.is_active_account else 'Inactive' }}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recent Audit Logs -->
+<div class="card border shadow-sm">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h3 class="h6 fw-semibold mb-0">Recent Security Audit Logs</h3>
+      <a href="{{ url_for('admin.audit_logs') }}" class="small">View all</a>
+    </div>
+    <ul class="list-group list-group-flush small">
+      {% for log in logs %}
+        <li class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2">
+          <span>
+            <span class="font-monospace fw-semibold">{{ log.action }}</span>
+            <span class="text-muted">({{ log.entity_type }}) — {{ log.actor.full_name if log.actor else 'Anonymous' }} [{{ log.actor_role or 'N/A' }}]</span>
+          </span>
+          <span class="text-muted">{{ log.created_at | ist_sec }}</span>
+        </li>
+      {% else %}
+        <li class="list-group-item px-0 text-muted">No audit logs recorded yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

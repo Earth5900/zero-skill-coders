@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Violations &amp; Incidents — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Violations &amp; Incident Management</h2>
+    <p class="text-muted small mb-0">
+      Reported violations auto-forward to Supervisors via live Flask-SocketIO alerts. Workflow: Reported &rarr; Acknowledged &rarr; Investigating &rarr; Closed.
+    </p>
+  </div>
+</div>
+
+<!-- Report Violation Form -->
+<div class="card border border-danger-subtle shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold text-danger mb-3"><i class="bi bi-exclamation-triangle-fill me-1"></i> Report New Violation / Incident</h3>
+    {% if not inspections %}
+      <div class="alert alert-warning small mb-0">
+        No inspections are available for your check post yet. Record a <a href="{{ url_for('inspections.list_inspections') }}">vehicle inspection</a> first before reporting a violation.
+      </div>
+    {% else %}
+    <form method="post" action="{{ url_for('incidents.list_incidents') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Linked Inspection *</label>
+          <select name="inspection_id" class="form-select form-select-sm" required>
+            {% for i in inspections %}
+              <option value="{{ i.id }}" {% if selected_insp_id == i.id %}selected{% endif %}>
+                {{ i.reference_no }} — {{ i.vehicle_reg_no }} ({{ i.post.code }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Category</label>
+          <select name="category" class="form-select form-select-sm">
+            {% for c in categories %}
+              <option value="{{ c }}">{{ c.replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Severity</label>
+          <select name="severity" class="form-select form-select-sm">
+            {% for s in severities %}
+              <option value="{{ s }}" {% if s == 'HIGH' %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Title *</label>
+          <input name="title" required placeholder="e.g., Unaccounted cash above limit" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-9">
+          <input name="description" placeholder="Detailed findings, linked goods/docs, observations..." class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">
+            <i class="bi bi-broadcast me-1"></i> Report &amp; Alert Supervisor
+          </button>
+        </div>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Status Filter Pills -->
+<div class="d-flex flex-wrap gap-2 mb-3 small">
+  <a href="{{ url_for('incidents.list_incidents') }}" class="btn btn-sm {% if not status_filter %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+  {% for st in status_flow %}
+    <a href="{{ url_for('incidents.list_incidents', status=st) }}" class="btn btn-sm {% if status_filter == st %}btn-dark{% else %}btn-outline-secondary{% endif %}">{{ st }}</a>
+  {% endfor %}
+</div>
+
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Incident No</th>
+          <th class="px-3 py-2">Post &amp; Vehicle</th>
+          <th class="px-3 py-2">Title &amp; Category</th>
+          <th class="px-3 py-2">Severity</th>
+          <th class="px-3 py-2">Status</th>
+          <th class="px-3 py-2">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inc in incidents %}
+          <tr>
+            <td class="px-3 py-2 font-monospace fw-semibold">{{ inc.incident_no }}</td>
+            <td class="px-3 py-2">
+              <div class="fw-semibold">{{ inc.vehicle_reg_no }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ inc.post.code }}</div>
+            </td>
+            <td class="px-3 py-2">
+              <div class="fw-medium">{{ inc.title }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ inc.category.replace('_', ' ') }}</div>
+            </td>
+            <td class="px-3 py-2">
+              <span class="badge {% if inc.severity == 'CRITICAL' %}bg-danger{% elif inc.severity == 'HIGH' %}bg-warning text-dark{% elif inc.severity == 'MEDIUM' %}bg-info text-dark{% else %}bg-secondary{% endif %}">{{ inc.severity }}</span>
+            </td>
+            <td class="px-3 py-2">
+              <span class="badge {% if inc.status == 'CLOSED' %}bg-success{% elif inc.status == 'INVESTIGATING' %}bg-primary{% elif inc.status == 'ACKNOWLEDGED' %}bg-info text-dark{% else %}bg-danger{% endif %}">{{ inc.status }}</span>
+            </td>
+            <td class="px-3 py-2">
+              <a href="{{ url_for('incidents.detail', incident_id=inc.id) }}" class="btn btn-outline-dark btn-sm py-0 px-2">Open</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="px-3 py-3 text-center text-muted">No incidents found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

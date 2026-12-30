@@ -1,0 +1,329 @@
+
+/* =====================================================
+   SHIVAMOGGA POLICE — PREMIUM LIGHT THEME
+   Modern Government Command Centre
+   ===================================================== */
+
+:root {
+  --smg-bg: #f1f5f9;
+  --smg-surface: #ffffff;
+  --smg-sidebar: #173b55;
+  --smg-sidebar-hover: #214e68;
+  --smg-primary: #187f86;
+  --smg-primary-hover: #116970;
+  --smg-secondary: #3976b8;
+  --smg-text: #25364a;
+  --smg-muted: #64748b;
+  --smg-border: #dfe7ef;
+  --smg-success: #398a69;
+  --smg-warning: #d18b35;
+  --smg-danger: #d65353;
+  --smg-radius: 14px;
+  --smg-shadow: 0 4px 18px rgba(23, 59, 85, .055);
+}
+
+/* Global */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--smg-bg) !important;
+  color: var(--smg-text) !important;
+  font-family: Inter, "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--smg-sidebar);
+  font-weight: 700;
+  letter-spacing: -0.35px;
+}
+
+p, label, small {
+  color: inherit;
+}
+
+a {
+  color: var(--smg-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--smg-primary-hover);
+}
+
+/* Top bar */
+.smg-topbar {
+  background: var(--smg-sidebar) !important;
+  box-shadow: 0 3px 14px rgba(23, 59, 85, .12);
+  border-bottom: 3px solid var(--smg-primary);
+}
+
+.smg-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 11px;
+}
+
+/* Sidebar */
+.smg-sidebar {
+  background: var(--smg-sidebar) !important;
+  color: #ffffff;
+  min-height: calc(100vh - 56px);
+  border-right: none;
+  box-shadow: 4px 0 18px rgba(23, 59, 85, .06);
+}
+
+.smg-sidebar .nav-link {
+  color: #cbd9e4 !important;
+  padding: 11px 13px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  font-weight: 500;
+  transition: background .2s ease, color .2s ease;
+}
+
+.smg-sidebar .nav-link:hover {
+  color: #ffffff !important;
+  background: var(--smg-sidebar-hover);
+}
+
+.smg-sidebar .nav-link.active {
+  color: #ffffff !important;
+  background: rgba(24, 127, 134, .28);
+  border-left: 3px solid #4dd4c4;
+  font-weight: 700;
+}
+
+.smg-sidebar .bg-light {
+  background: rgba(255,255,255,.1) !important;
+  border: 1px solid rgba(255,255,255,.15) !important;
+}
+
+.smg-sidebar .bg-light * {
+  color: #ffffff !important;
+}
+
+/* Main content */
+.smg-main {
+  min-height: calc(100vh - 56px);
+  background: var(--smg-bg);
+  padding-top: 26px !important;
+}
+
+/* Cards and panels */
+.card,
+.modal-content,
+.dropdown-menu,
+.list-group-item {
+  background: var(--smg-surface) !important;
+  color: var(--smg-text) !important;
+  border: 1px solid var(--smg-border) !important;
+  border-radius: var(--smg-radius) !important;
+  box-shadow: var(--smg-shadow);
+}
+
+.card {
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.card:hover {
+  box-shadow: 0 8px 24px rgba(23, 59, 85, .09);
+}
+
+.card-header {
+  background: #f7fafc !important;
+  color: var(--smg-sidebar) !important;
+  border-bottom: 1px solid var(--smg-border) !important;
+  font-weight: 700;
+}
+
+/* Buttons */
+.btn {
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 8px 14px;
+  transition: all .2s ease;
+}
+
+.btn-primary {
+  background: var(--smg-primary) !important;
+  border-color: var(--smg-primary) !important;
+}
+
+.btn-primary:hover {
+  background: var(--smg-primary-hover) !important;
+  border-color: var(--smg-primary-hover) !important;
+  transform: translateY(-1px);
+}
+
+.btn-outline-primary {
+  color: var(--smg-primary) !important;
+  border-color: var(--smg-primary) !important;
+}
+
+.btn-outline-primary:hover {
+  background: var(--smg-primary) !important;
+  color: #ffffff !important;
+}
+
+/* Forms */
+.form-control,
+.form-select {
+  background-color: #ffffff !important;
+  color: var(--smg-text) !important;
+  border: 1px solid #d5e0e9 !important;
+  border-radius: 9px !important;
+  min-height: 40px;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--smg-primary) !important;
+  box-shadow: 0 0 0 3px rgba(24, 127, 134, .12) !important;
+}
+
+.form-control::placeholder {
+  color: #94a3b8;
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: #ffffff;
+  --bs-table-color: var(--smg-text);
+  --bs-table-border-color: var(--smg-border);
+  vertical-align: middle;
+}
+
+.table thead th {
+  background: #edf4f7 !important;
+  color: var(--smg-sidebar) !important;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--smg-border);
+}
+
+.table tbody tr:hover td {
+  background: #f3f9fa !important;
+}
+
+/* Badges */
+.badge {
+  font-weight: 600;
+  letter-spacing: .2px;
+  padding: 6px 9px;
+  border-radius: 7px;
+}
+
+/* Alerts */
+.alert {
+  border-radius: 11px;
+  border-width: 1px;
+}
+
+/* Tabs */
+.nav-tabs {
+  border-bottom-color: var(--smg-border);
+}
+
+.nav-tabs .nav-link {
+  color: var(--smg-muted);
+  border-radius: 9px 9px 0 0;
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--smg-primary);
+  font-weight: 700;
+  border-color: var(--smg-border) var(--smg-border) #ffffff;
+}
+
+/* Dropdowns */
+.dropdown-item {
+  color: var(--smg-text);
+  padding: 9px 14px;
+}
+
+.dropdown-item:hover {
+  background: #edf6f6;
+  color: var(--smg-primary);
+}
+
+/* Mobile navigation */
+.smg-mobile-nav {
+  background: var(--smg-sidebar) !important;
+  border-top: 2px solid var(--smg-primary);
+  padding: 9px 3px;
+  box-shadow: 0 -4px 18px rgba(23, 59, 85, .12);
+}
+
+.smg-mobile-nav a {
+  color: #cbd9e4 !important;
+  font-size: 11px;
+}
+
+.smg-mobile-nav a.active {
+  color: #65ddd0 !important;
+  font-weight: 700;
+}
+
+/* Login page and general centered forms */
+.login-card,
+.auth-card {
+  background: #ffffff;
+  border: 1px solid var(--smg-border);
+  border-radius: 18px;
+  box-shadow: 0 15px 45px rgba(23, 59, 85, .09);
+}
+
+/* Map: preserve original tile appearance */
+#map,
+.leaflet-container {
+  background: #e8eff3;
+  border-radius: 12px;
+  z-index: 1;
+}
+
+.leaflet-control,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  color: var(--smg-text);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b9cbd5;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #edf2f6;
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+  .smg-main {
+    padding: 16px !important;
+    padding-bottom: 85px !important;
+  }
+
+  .card {
+    margin-bottom: 12px;
+  }
+
+  .smg-sidebar {
+    display: none !important;
+  }
+}

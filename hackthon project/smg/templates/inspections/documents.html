@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Document Verification — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h2 class="h4 fw-bold mb-1">Document Verification</h2>
+  <p class="text-muted small mb-0">
+    Track Driving Licence, RC, Insurance, Fitness, and Permit checks across inspections. Flag missing, expired, or inconsistent records.
+  </p>
+</div>
+
+<div class="row g-2 mb-3 small">
+  {% for label, color in [('PENDING','secondary'), ('VERIFIED','success'), ('MISSING','danger'), ('EXPIRED','warning'), ('INCONSISTENT','danger')] %}
+    <div class="col-4 col-md">
+      <a href="{{ url_for('inspections.documents_queue', status=label) }}" class="card border text-decoration-none text-center p-2">
+        <div class="fw-bold fs-5 text-{{ color }}">{{ summary[label] }}</div>
+        <div class="text-muted" style="font-size: 0.72rem;">{{ label }}</div>
+      </a>
+    </div>
+  {% endfor %}
+</div>
+
+{% if status_filter %}
+  <div class="mb-2 small">
+    Filtering by <strong>{{ status_filter }}</strong> &middot;
+    <a href="{{ url_for('inspections.documents_queue') }}">Show all</a>
+  </div>
+{% endif %}
+
+<div class="card border shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="table-light text-uppercase text-muted">
+        <tr>
+          <th class="px-3 py-2">Inspection</th>
+          <th class="px-3 py-2">Vehicle</th>
+          <th class="px-3 py-2">Doc</th>
+          <th class="px-3 py-2">Status</th>
+          <th class="px-3 py-2">Expiry</th>
+          <th class="px-3 py-2">Remarks</th>
+          <th class="px-3 py-2">Quick Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in docs %}
+          <tr>
+            <td class="px-3 py-2 font-monospace">
+              <a href="{{ url_for('inspections.detail', inspection_id=d.inspection_id) }}">{{ d.inspection.reference_no }}</a>
+            </td>
+            <td class="px-3 py-2 fw-semibold">{{ d.inspection.vehicle_reg_no }}</td>
+            <td class="px-3 py-2">{{ d.doc_type }}</td>
+            <td class="px-3 py-2">
+              <span class="badge {% if d.status == 'VERIFIED' %}bg-success{% elif d.status in ('MISSING','EXPIRED','INCONSISTENT') %}bg-danger{% else %}bg-secondary{% endif %}">{{ d.status }}</span>
+            </td>
+            <td class="px-3 py-2 text-muted">{{ d.expiry_date.isoformat() if d.expiry_date else '—' }}</td>
+            <td class="px-3 py-2 text-muted">{{ d.remarks or '—' }}</td>
+            <td class="px-3 py-2" style="min-width: 200px;">
+              <form method="post" action="{{ url_for('inspections.verify_document', doc_id=d.id) }}" class="d-flex gap-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <select name="status" class="form-select form-select-sm py-0">
+                  {% for ds in doc_statuses %}
+                    <option value="{{ ds }}" {% if d.status == ds %}selected{% endif %}>{{ ds }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-dark btn-sm py-0 px-2">Save</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="px-3 py-3 text-center text-muted">No documents match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

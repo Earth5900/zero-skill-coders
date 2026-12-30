@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Alerts &amp; Notifications — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Alerts &amp; Notifications</h2>
+    <p class="text-muted small mb-0">In-app real-time alerts (Socket.IO). SMS/email delivery is optional and disabled in offline hackathon mode.</p>
+  </div>
+  <form method="post" action="{{ url_for('incidents.mark_all_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button class="btn btn-outline-dark btn-sm">Mark All Read</button>
+  </form>
+</div>
+
+<div class="card border shadow-sm">
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+      <div class="list-group-item {% if not n.is_read %}bg-warning-subtle{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small">
+          <div class="fw-semibold">
+            {% if not n.is_read %}<span class="badge bg-danger me-1">NEW</span>{% endif %}
+            {{ n.title }}
+          </div>
+          <div class="text-muted">{{ n.message }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">{{ n.created_at | ist }} &middot; Channel: {{ n.channel }}</div>
+        </div>
+        <div class="d-flex gap-2">
+          {% if n.incident_id %}
+            <a href="{{ url_for('incidents.detail', incident_id=n.incident_id) }}" class="btn btn-dark btn-sm py-0 px-2">Open</a>
+          {% endif %}
+          {% if not n.is_read %}
+            <form method="post" action="{{ url_for('incidents.mark_read', notif_id=n.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button class="btn btn-outline-secondary btn-sm py-0 px-2">Read</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="list-group-item text-center text-muted small py-4">No alerts yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Route Management â€” Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h2 class="h4 fw-bold mb-1">Route Management</h2>
+  <p class="text-muted small mb-0">
+    Admin defines patrol/transit routes as ordered check posts. Used for route-deviation alerts.
+  </p>
+</div>
+
+<div class="card border shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h6 fw-semibold mb-3">Routes</h3>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0 small align-middle">
+        <thead class="table-light text-uppercase text-muted">
+          <tr>
+            <th class="px-3 py-2">Code</th>
+            <th class="px-3 py-2">Name</th>
+            <th class="px-3 py-2">Expected (min)</th>
+            <th class="px-3 py-2">Grace (min)</th>
+            <th class="px-3 py-2">Status</th>
+            <th class="px-3 py-2 text-end">Stops</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in routes %}
+            <tr>
+              <td class="px-3 py-2 font-monospace fw-medium">{{ r.code }}</td>
+              <td class="px-3 py-2">{{ r.name }}</td>
+              <td class="px-3 py-2 text-muted">{{ r.expected_minutes }}</td>
+              <td class="px-3 py-2 text-muted">{{ r.grace_minutes }}</td>
+              <td class="px-3 py-2"><span class="badge bg-{% if r.is_active %}success{% else %}secondary{% endif %}">{{ 'Active' if r.is_active else 'Inactive' }}</span></td>
+              <td class="px-3 py-2 text-end text-muted">{{ r.stops|length }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="px-3 py-3 text-center text-muted">No routes defined.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<a href="{{ url_for('routes.new_route') }}" class="btn btn-dark btn-sm"><i class="bi bi-plus me-1"></i> New Route</a>
+<a href="{{ url_for('routes.list_trips') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-repeat me-1"></i> View Trips</a>
+{% endblock %}

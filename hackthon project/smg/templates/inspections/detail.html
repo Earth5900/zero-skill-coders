@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Inspection {{ insp.reference_no }} — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="small text-muted font-monospace">{{ insp.reference_no }} &middot; {{ insp.post.code }} ({{ insp.post.name }})</div>
+    <h2 class="h4 fw-bold mb-0">{{ insp.vehicle_reg_no }} <span class="badge fs-6 {% if insp.status == 'COMPLETED' %}bg-success{% elif insp.status == 'FLAGGED' %}bg-warning text-dark{% elif insp.status == 'DETAINED' %}bg-danger{% else %}bg-secondary{% endif %}">{{ insp.status }}</span></h2>
+    <div class="small text-muted">
+      Officer: {{ insp.officer.full_name }} &middot; {{ insp.inspected_at | ist }}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 d-print-none">
+    <a href="{{ url_for('inspections.persons', inspection_id=insp.id) }}" class="btn btn-outline-dark btn-sm">
+      <i class="bi bi-people me-1"></i> Driver &amp; Passengers
+    </a>
+    <a href="{{ url_for('evidence.capture', inspection_id=insp.id) }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-camera me-1"></i> Capture Evidence
+    </a>
+    <a href="{{ url_for('incidents.list_incidents', inspection_id=insp.id) }}" class="btn btn-danger btn-sm">
+      <i class="bi bi-exclamation-triangle me-1"></i> Report Violation
+    </a>
+    <button onclick="window.print()" class="btn btn-dark btn-sm">
+      <i class="bi bi-printer me-1"></i> Print Report
+    </button>
+  </div>
+</div>
+
+<!-- Vehicle Metadata -->
+<div class="card border shadow-sm mb-3">
+  <div class="card-body small">
+    <div class="row g-2">
+      <div class="col-6 col-md-3"><span class="text-muted d-block">Vehicle Type</span><strong>{{ insp.vehicle_type }}</strong></div>
+      <div class="col-6 col-md-3"><span class="text-muted d-block">Make / Model</span><strong>{{ insp.vehicle_make_model or '—' }}</strong></div>
+      <div class="col-6 col-md-3"><span class="text-muted d-block">Route</span><strong>{{ insp.origin or '—' }} &rarr; {{ insp.destination or '—' }}</strong></div>
+      <div class="col-6 col-md-3"><span class="text-muted d-block">Purpose</span><strong>{{ insp.travel_purpose or '—' }}</strong></div>
+    </div>
+    <form method="post" action="{{ url_for('inspections.update_status', inspection_id=insp.id) }}" class="row g-2 mt-2 d-print-none">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+          {% for s in inspection_statuses %}
+            <option value="{{ s }}" {% if insp.status == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-7">
+        <input name="remarks" value="{{ insp.remarks or '' }}" placeholder="Inspection remarks..." class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-dark btn-sm w-100">Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Driver & Passengers Summary -->
+  <div class="col-lg-5">
+    <div class="card border shadow-sm h-100">
+      <div class="card-body small">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 fw-semibold mb-0">Driver &amp; Passengers ({{ insp.persons|length }})</h3>
+          <a href="{{ url_for('inspections.persons', inspection_id=insp.id) }}" class="small d-print-none">Manage</a>
+        </div>
+        {% for p in insp.persons %}
+          <div class="border rounded p-2 mb-2">
+            <span class="badge bg-light text-dark border me-1">{{ p.person_role }}</span>
+            <strong>{{ p.full_name }}</strong>
+            {% if p.id_masked %}
+              <div class="text-muted mt-1">{{ p.id_type }}: <span class="font-monospace">{{ p.id_masked }}</span> (encrypted)</div>
+            {% endif %}
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No personal details recorded (collect only when legally required).</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Checklist & Verification -->
+  <div class="col-lg-7">
+    <div class="card border shadow-sm h-100">
+      <div class="card-body small">
+        <h3 class="h6 fw-semibold mb-2">Document Verification Checklist</h3>
+        {% for d in insp.documents %}
+          <form method="post" action="{{ url_for('inspections.verify_document', doc_id=d.id) }}" enctype="multipart/form-data" class="border rounded p-2 mb-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong>{{ d.doc_type }}</strong>
+              <span class="badge {% if d.status == 'VERIFIED' %}bg-success{% elif d.status in ('MISSING','EXPIRED','INCONSISTENT') %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ d.status }}
+              </span>
+            </div>
+            <div class="row g-1 d-print-none">
+              <div class="col-4 col-md-3">
+                <select name="status" class="form-select form-select-sm">
+                  {% for ds in doc_statuses %}
+                    <option value="{{ ds }}" {% if d.status == ds %}selected{% endif %}>{{ ds }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-4 col-md-3">
+                <input name="expiry_date" type="date" value="{{ d.expiry_date.isoformat() if d.expiry_date else '' }}" class="form-control form-control-sm" />
+              </div>
+              <div class="col-4 col-md-3">
+                <input name="remarks" value="{{ d.remarks or '' }}" placeholder="Remarks" class="form-control form-control-sm" />
+              </div>
+              <div class="col-8 col-md-3">
+                <button class="btn btn-dark btn-sm w-100">Save</button>
+              </div>
+              <div class="col-12 mt-1">
+                <input name="scan_file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="form-control form-control-sm" />
+              </div>
+            </div>
+            {% if d.remarks %}<div class="text-muted mt-1 d-none d-print-block">{{ d.remarks }}</div>{% endif %}
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Cash & Goods Summary -->
+  <div class="col-lg-6">
+    <div class="card border shadow-sm">
+      <div class="card-body small">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 fw-semibold mb-0">Cash &amp; Goods ({{ insp.cash_goods|length }})</h3>
+          <a href="{{ url_for('evidence.cash_goods', inspection_id=insp.id) }}" class="small d-print-none">Add / Manage</a>
+        </div>
+        {% for cg in insp.cash_goods %}
+          <div class="border rounded p-2 mb-2">
+            <div class="d-flex justify-content-between">
+              <strong>{{ cg.category }}: {{ cg.description }}</strong>
+              <span class="badge {% if cg.action_status in ('DETAINED','SEIZED') %}bg-danger{% elif cg.action_status == 'UNDER_REVIEW' %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ cg.action_status }}</span>
+            </div>
+            <div class="text-muted mt-1">
+              {% if cg.cash_amount > 0 %}Cash: &#8377;{{ '%.2f'|format(cg.cash_amount) }} &middot; {% endif %}
+              {% if cg.quantity %}Qty: {{ cg.quantity }} {{ cg.unit or '' }} &middot; {% endif %}
+              Purpose: {{ cg.declared_purpose or '—' }}
+            </div>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No cash or goods declarations recorded.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidence Summary -->
+  <div class="col-lg-6">
+    <div class="card border shadow-sm">
+      <div class="card-body small">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 fw-semibold mb-0">Linked Evidence ({{ insp.evidence_items|length }})</h3>
+          <a href="{{ url_for('evidence.capture', inspection_id=insp.id) }}" class="small d-print-none">Capture</a>
+        </div>
+        {% for e in insp.evidence_items %}
+          <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <strong class="font-monospace">{{ e.evidence_no }}</strong> ({{ e.category }})
+              <div class="text-muted">SHA-256: <span class="font-monospace">{{ e.sha256_hash[:12] }}...</span></div>
+            </div>
+            <a href="{{ url_for('evidence.view_file', evidence_id=e.id) }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2 d-print-none">View</a>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No evidence photos attached yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if history %}
+  <div class="card border shadow-sm mt-3">
+    <div class="card-body small">
+      <h3 class="h6 fw-semibold mb-2">Previous Inspections of {{ insp.vehicle_reg_no }}</h3>
+      <ul class="list-unstyled mb-0">
+        {% for h in history %}
+          <li class="mb-1">
+            <a href="{{ url_for('inspections.detail', inspection_id=h.id) }}" class="font-monospace">{{ h.reference_no }}</a>
+            — {{ h.post.code }} ({{ h.status }}) on {{ h.inspected_at | ist_date }}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

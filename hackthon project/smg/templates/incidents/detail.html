@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Incident {{ inc.incident_no }} — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="small font-monospace text-muted">{{ inc.incident_no }} &middot; {{ inc.post.code }} ({{ inc.post.name }})</div>
+    <h2 class="h4 fw-bold mb-1">{{ inc.title }}</h2>
+    <div class="small text-muted">
+      Vehicle: <strong>{{ inc.vehicle_reg_no }}</strong> &middot;
+      Category: <strong>{{ inc.category }}</strong> &middot;
+      Reported by {{ inc.reporter.full_name }} on {{ inc.reported_at | ist }}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 d-print-none">
+    <a href="{{ url_for('incidents.list_incidents', inspection_id=inc.inspection_id) }}" class="btn btn-danger btn-sm">
+      <i class="bi bi-plus-circle me-1"></i> Report Another
+    </a>
+    <a href="{{ url_for('incidents.list_incidents') }}" class="btn btn-outline-secondary btn-sm">All Violations</a>
+    <a href="{{ url_for('inspections.detail', inspection_id=inc.inspection_id) }}" class="btn btn-outline-dark btn-sm">Open Inspection</a>
+    <a href="{{ url_for('posts.gis_map') }}" class="btn btn-outline-primary btn-sm">View Map</a>
+    <button onclick="window.print()" class="btn btn-dark btn-sm"><i class="bi bi-printer me-1"></i> Print Report</button>
+  </div>
+</div>
+
+<!-- Status Progress Bar -->
+<div class="card border shadow-sm mb-3">
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap justify-content-between gap-2 small">
+      {% set current_idx = status_flow.index(inc.status) %}
+      {% for st in status_flow %}
+        {% set idx = loop.index0 %}
+        <div class="flex-fill text-center py-2 px-2 rounded {% if idx <= current_idx %}bg-dark text-white fw-semibold{% else %}bg-light text-muted{% endif %}">
+          {{ idx + 1 }}. {{ st }}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border shadow-sm mb-3">
+      <div class="card-body small">
+        <h3 class="h6 fw-semibold mb-2">Incident Details</h3>
+        <p class="mb-2">{{ inc.description or 'No additional description provided.' }}</p>
+        <div class="text-muted">
+          Severity: <span class="badge bg-danger">{{ inc.severity }}</span> &middot;
+          Assigned Supervisor: <strong>{{ inc.assignee.full_name if inc.assignee else 'Unassigned' }}</strong>
+        </div>
+      </div>
+    </div>
+
+    {% if current_user.role in ('SUPERVISOR', 'ADMIN') %}
+      <div class="card border shadow-sm mb-3 d-print-none">
+        <div class="card-body small">
+          <h3 class="h6 fw-semibold mb-2">Update Incident Status</h3>
+          <form method="post" action="{{ url_for('incidents.update_status', incident_id=inc.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div class="row g-2">
+              <div class="col-sm-4">
+                <select name="status" class="form-select form-select-sm">
+                  {% for st in status_flow %}
+                    <option value="{{ st }}" {% if inc.status == st %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-sm-8">
+                <input name="note" required placeholder="Supervisor action note (mandatory)..." class="form-control form-control-sm" />
+              </div>
+              <div class="col-12">
+                <button class="btn btn-dark btn-sm fw-semibold">Update Status &amp; Notify Officer</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Linked Evidence -->
+    <div class="card border shadow-sm">
+      <div class="card-body small">
+        <h3 class="h6 fw-semibold mb-2">Linked Evidence ({{ inc.inspection.evidence_items|length }})</h3>
+        {% for e in inc.inspection.evidence_items %}
+          <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+            <div>
+              <strong class="font-monospace">{{ e.evidence_no }}</strong> ({{ e.category }}) — {{ e.description or e.original_filename }}
+            </div>
+            <a href="{{ url_for('evidence.view_file', evidence_id=e.id) }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2 d-print-none">View</a>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No evidence linked to this inspection yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Timeline -->
+  <div class="col-lg-5">
+    <div class="card border shadow-sm h-100">
+      <div class="card-body small">
+        <h3 class="h6 fw-semibold mb-3">Action Timeline</h3>
+        {% for item in timeline %}
+          <div class="border-start border-3 border-dark ps-3 pb-3">
+            <div class="fw-semibold">{{ item.from_status ~ ' → ' if item.from_status else '' }}{{ item.to_status }}</div>
+            <div class="text-muted">{{ item.note }}</div>
+            <div class="text-muted" style="font-size: 0.72rem;">{{ item.actor.full_name }} &middot; {{ item.acted_at | ist }}</div>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No timeline entries yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

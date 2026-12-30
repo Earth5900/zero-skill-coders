@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}New Route â€” Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h2 class="h4 fw-bold mb-1">New Route</h2>
+  <p class="text-muted small mb-0">
+    Define an ordered list of check posts. The last stop marked as destination is where the trip should end.
+  </p>
+</div>
+
+<div class="card border shadow-sm">
+  <div class="card-body">
+    <form method="post" action="{{ url_for('routes.new_route') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Route Name *</label>
+          <input name="name" required placeholder="e.g. Demo Short Route" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Expected (min) *</label>
+          <input name="expected_minutes" type="number" value="60" min="1" required class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Grace (min) *</label>
+          <input name="grace_minutes" type="number" value="15" min="0" required class="form-control form-control-sm" />
+        </div>
+      </div>
+      <hr />
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Check Posts (in order) *</label>
+        <div class="d-flex flex-wrap gap-2" id="stop-list">
+          {% for p in posts %}
+            <label class="form-check border rounded p-2 d-flex align-items-center gap-2">
+              <input class="form-check-input stop-chk" name="check_post_id" value="{{ p.id }}" type="checkbox" />
+              <span class="fw-medium">{{ p.code }}</span>
+              <span class="text-muted small">â€” {{ p.name }}</span>
+              <input class="form-check-input dest-chk ms-auto" name="destination_post_id" value="{{ p.id }}" type="radio" />
+              <span class="text-muted small ms-1">destination</span>
+            </label>
+          {% endfor %}
+        </div>
+        <div class="form-text mt-1">Select posts in route order; mark the final one as destination.</div>
+      </div>
+      <a href="{{ url_for('routes.list_routes') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+      <button type="submit" class="btn btn-dark btn-sm">Create Route</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

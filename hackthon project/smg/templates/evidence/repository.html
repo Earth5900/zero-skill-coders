@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Evidence Vault — Shivamogga Police{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Tamper-Evident Evidence Repository</h2>
+    <p class="text-muted small mb-0">
+      Authorised viewing only. Original files are AES-256-GCM encrypted, immutable (no delete/overwrite), and SHA-256 verified on every read.
+    </p>
+  </div>
+  <a href="{{ url_for('evidence.capture') }}" class="btn btn-dark btn-sm">
+    <i class="bi bi-camera me-1"></i> Capture Evidence
+  </a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+  <div class="col-md-5">
+    <input name="q" value="{{ q }}" placeholder="Search evidence no, vehicle, or description..." class="form-control form-control-sm" />
+  </div>
+  <div class="col-6 col-md-3">
+    <select name="category" class="form-select form-select-sm">
+      <option value="">All Categories</option>
+      {% for c in categories %}
+        <option value="{{ c }}" {% if cat == c %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-4 d-flex gap-2">
+    <button class="btn btn-outline-dark btn-sm">Filter</button>
+    {% if q or cat %}<a href="{{ url_for('evidence.repository') }}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  {% for e in items %}
+    <div class="col-lg-6">
+      <div class="card border shadow-sm h-100">
+        <div class="card-body small">
+          <div class="d-flex justify-content-between align-items-start mb-1">
+            <div>
+              <span class="font-monospace fw-bold">{{ e.evidence_no }}</span>
+              <span class="badge bg-primary ms-1">{{ e.category }}</span>
+              {% for inc in e.inspection.incidents if inc.status == 'CLOSED' %}
+                <span class="badge bg-success ms-1"><i class="bi bi-check-circle-fill"></i> COMPLETED</span>
+              {% endfor %}
+            </div>
+            <span class="text-muted">{{ e.captured_at | ist }}</span>
+          </div>
+
+          <div class="mb-1">
+            <strong>{{ e.inspection.vehicle_reg_no }}</strong> &middot;
+            <a href="{{ url_for('inspections.detail', inspection_id=e.inspection_id) }}" class="font-monospace">{{ e.inspection.reference_no }}</a>
+          </div>
+          {% for inc in e.inspection.incidents if inc.status == 'CLOSED' %}
+            <div class="small text-success mb-2">
+              <i class="bi bi-check-circle-fill"></i> Case {{ inc.incident_no }} completed on {{ inc.updated_at | ist }} by {{ inc.assignee.full_name if inc.assignee else inc.reporter.full_name }}. Do not re-register this resolved violation.
+            </div>
+          {% endfor %}
+
+          <div class="p-2 rounded bg-light border mb-2" style="font-size: 0.72rem;">
+            <div><strong>SHA-256:</strong> <span class="font-monospace text-break">{{ e.sha256_hash }}</span></div>
+            {% if e.latitude and e.longitude %}
+              <div><strong>GPS:</strong> {{ '%.5f'|format(e.latitude) }}, {{ '%.5f'|format(e.longitude) }}{% if e.gps_accuracy_m %} (&plusmn;{{ '%.0f'|format(e.gps_accuracy_m) }}m){% endif %}</div>
+            {% endif %}
+            <div><strong>Uploaded by:</strong> {{ e.uploader.full_name }} ({{ (e.file_size_bytes / 1024)|round(1) }} KB)</div>
+          </div>
+
+          {% if e.remarks %}
+            <div class="border-start border-3 border-secondary ps-2 text-muted mb-2" style="white-space: pre-line; font-size: 0.74rem;">{{ e.remarks }}</div>
+          {% endif %}
+
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <a href="{{ url_for('evidence.view_file', evidence_id=e.id) }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2">
+              <i class="bi bi-eye me-1"></i> View File
+            </a>
+            <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 verify-hash-btn" data-url="{{ url_for('evidence.verify_hash', evidence_id=e.id) }}" data-target="hash-status-{{ e.id }}">
+              <i class="bi bi-shield-check me-1"></i> Verify Integrity
+            </button>
+          </div>
+          <div id="hash-status-{{ e.id }}" class="small"></div>
+
+          <form method="post" action="{{ url_for('evidence.append_remark', evidence_id=e.id) }}" class="input-group input-group-sm mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input name="remark" required placeholder="Append audit remark (original unchanged)..." class="form-control" />
+            <button class="btn btn-outline-dark">Add Remark</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="col-12"><div class="alert alert-info small">No evidence items found.</div></div>
+  {% endfor %}
+</div>
+
+<div class="card border shadow-sm">
+  <div class="card-body small">
+    <h3 class="h6 fw-semibold mb-2">Recent Evidence Access Audit Log</h3>
+    <ul class="list-unstyled mb-0">
+      {% for log in recent_access %}
+        <li class="py-1 border-bottom d-flex flex-wrap justify-content-between gap-2">
+          <span><span class="font-monospace fw-semibold">{{ log.action }}</span> — {{ log.actor.full_name if log.actor else 'System' }} [{{ log.actor_role or 'N/A' }}]</span>
+          <span class="text-muted">{{ log.created_at | ist_sec }}</span>
+        </li>
+      {% else %}
+        <li class="text-muted">No evidence access events yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.verify-hash-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const out = document.getElementById(btn.getAttribute('data-target'));
+    out.textContent = 'Checking SHA-256 hash...';
+    try {
+      const res = await fetch(btn.getAttribute('data-url'), { credentials: 'same-origin' });
+      const data = await res.json();
+      out.className = `small fw-semibold mt-1 ${data.ok ? 'text-success' : 'text-danger'}`;
+      out.textContent = data.message;
+    } catch (_err) {
+      out.className = 'small text-danger mt-1';
+      out.textContent = 'Integrity verification request failed.';
+    }
+  });
+});
+</script>
+{% endblock %}
